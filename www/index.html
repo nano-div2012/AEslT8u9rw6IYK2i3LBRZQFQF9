@@ -1,11 +1,423 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
-    <meta http-equiv="Refresh" content="0; url='https://example.com/'" />
-    <script>window.location.replace("https://example.com/");</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CliraCam</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+
+    .camera-app {
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: #000;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: calc(env(safe-area-inset-top) + 12px) 18px 10px;
+      z-index: 2;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+    }
+
+    .pill-btn {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .pill-btn:active {
+      opacity: 0.7;
+    }
+
+    .viewfinder-wrap {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      margin: 6px 0;
+      border-radius: 24px;
+      overflow: hidden;
+      background: #111;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .status-badge {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(8px);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: #e5e5ea;
+      white-space: nowrap;
+    }
+
+    .zoom-bar {
+      display: flex;
+      justify-content: center;
+      padding: 10px 0 6px;
+    }
+
+    .zoom-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(28, 28, 30, 0.85);
+      padding: 6px 10px;
+      border-radius: 999px;
+    }
+
+    .zoom-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .zoom-btn.active {
+      background: #000;
+      color: #ffd60a;
+      transform: scale(1.12);
+      box-shadow: 0 0 0 1.5px rgba(255, 214, 10, 0.5);
+    }
+
+    .bottom-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 28px calc(env(safe-area-inset-bottom) + 20px);
+    }
+
+    .thumb-preview {
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: #1c1c1e;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .shutter-btn {
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      border: 4px solid #fff;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .shutter-inner {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.1s ease;
+    }
+
+    .shutter-btn:active .shutter-inner {
+      transform: scale(0.88);
+    }
+
+    .save-link {
+      color: #ffd60a;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      min-width: 48px;
+      text-align: right;
+    }
+  </style>
 </head>
-<body style="margin:0;padding:0;background-color:#ffffff;display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;">
-    Redirecting...
+<body>
+  <div class="camera-app">
+    <header class="top-bar">
+      <button id="flashBtn" class="pill-btn" type="button" title="Flash / Torch">⚡ Off</button>
+      <span class="brand-title">CliraCam</span>
+      <button id="switchCamBtn" class="pill-btn" type="button" title="Ganti Kamera">🔄</button>
+    </header>
+
+    <main class="viewfinder-wrap">
+      <video id="videoPreview" autoplay playsinline muted></video>
+      <canvas id="photoCanvas" hidden></canvas>
+      <div id="statusBadge" class="status-badge">Menyiapkan kamera...</div>
+    </main>
+
+    <section class="zoom-bar" aria-label="Pilihan Zoom">
+      <div id="zoomButtons" class="zoom-group"></div>
+    </section>
+
+    <footer class="bottom-bar">
+      <img id="lastPhotoThumb" class="thumb-preview" alt="Hasil foto terakhir" />
+      <button id="shutterBtn" class="shutter-btn" type="button" aria-label="Ambil Foto">
+        <span class="shutter-inner"></span>
+      </button>
+      <a id="downloadLink" class="save-link" download="cliracam-photo.jpg">Simpan</a>
+    </footer>
+  </div>
+
+  <script>
+    const videoEl = document.getElementById("videoPreview");
+    const canvasEl = document.getElementById("photoCanvas");
+    const zoomButtonsEl = document.getElementById("zoomButtons");
+    const statusBadgeEl = document.getElementById("statusBadge");
+    const switchCamBtn = document.getElementById("switchCamBtn");
+    const flashBtn = document.getElementById("flashBtn");
+    const shutterBtn = document.getElementById("shutterBtn");
+    const lastPhotoThumbEl = document.getElementById("lastPhotoThumb");
+    const downloadLinkEl = document.getElementById("downloadLink");
+
+    let currentStream = null;
+    let currentTrack = null;
+    let facingMode = "environment";
+    let videoDevices = [];
+    let ultraWideDeviceId = null;
+    let supportsNativeUltraWide = false;
+    let torchEnabled = false;
+    let currentZoomPreset = "1";
+
+    async function initCamera() {
+      try {
+        setStatus("Meminta izin kamera...");
+        await startStream({ facingMode });
+
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        videoDevices = devices.filter((d) => d.kind === "videoinput");
+
+        await detectUltraWideCapability();
+        renderZoomButtons();
+        await applyZoomPreset("1");
+        setStatus("CliraCam siap");
+      } catch (err) {
+        console.error(err);
+        setStatus("Kamera tidak dapat diakses");
+      }
+    }
+
+    async function startStream(constraints) {
+      stopStream();
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          ...constraints,
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+        },
+        audio: false,
+      });
+
+      currentStream = stream;
+      currentTrack = stream.getVideoTracks()[0];
+      videoEl.srcObject = stream;
+      torchEnabled = false;
+      updateFlashUI();
+    }
+
+    function stopStream() {
+      if (currentStream) {
+        currentStream.getTracks().forEach((track) => track.stop());
+        currentStream = null;
+        currentTrack = null;
+      }
+    }
+
+    async function detectUltraWideCapability() {
+      ultraWideDeviceId = null;
+      supportsNativeUltraWide = false;
+
+      if (currentTrack && typeof currentTrack.getCapabilities === "function") {
+        const caps = currentTrack.getCapabilities();
+        if (caps.zoom && typeof caps.zoom.min === "number" && caps.zoom.min <= 0.7) {
+          supportsNativeUltraWide = true;
+        }
+      }
+
+      const rearCams = videoDevices.filter((dev) => {
+        const label = (dev.label || "").toLowerCase();
+        return !label.includes("front") && !label.includes("depan") && !label.includes("user");
+      });
+
+      const uwCandidate = rearCams.find((dev) => {
+        const label = (dev.label || "").toLowerCase();
+        return (
+          label.includes("0.5") ||
+          label.includes("0.6") ||
+          label.includes("ultra") ||
+          label.includes("wide")
+        );
+      });
+
+      if (uwCandidate) {
+        ultraWideDeviceId = uwCandidate.deviceId;
+      }
+    }
+
+    function hasUltraWideSupport() {
+      return facingMode === "environment" && (Boolean(ultraWideDeviceId) || supportsNativeUltraWide);
+    }
+
+    function renderZoomButtons() {
+      zoomButtonsEl.innerHTML = "";
+      const presets = [];
+
+      if (hasUltraWideSupport()) {
+        presets.push("0.5");
+      }
+      presets.push("1", "2");
+
+      if (!presets.includes(currentZoomPreset)) {
+        currentZoomPreset = "1";
+      }
+
+      presets.forEach((label) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "zoom-btn" + (label === currentZoomPreset ? " active" : "");
+        btn.textContent = label;
+        btn.addEventListener("click", () => applyZoomPreset(label));
+        zoomButtonsEl.appendChild(btn);
+      });
+    }
+
+    async function applyZoomPreset(preset) {
+      currentZoomPreset = preset;
+
+      document.querySelectorAll(".zoom-btn").forEach((b) => {
+        b.classList.toggle("active", b.textContent === preset);
+      });
+
+      try {
+        if (preset === "0.5" && hasUltraWideSupport()) {
+          if (ultraWideDeviceId && currentTrack?.getSettings()?.deviceId !== ultraWideDeviceId) {
+            await startStream({ deviceId: { exact: ultraWideDeviceId } });
+          }
+          if (currentTrack && typeof currentTrack.getCapabilities === "function") {
+            const caps = currentTrack.getCapabilities();
+            if (caps.zoom) {
+              const targetZoom = Math.max(caps.zoom.min, Math.min(0.6, caps.zoom.max));
+              await currentTrack.applyConstraints({ advanced: [{ zoom: targetZoom }] });
+            }
+          }
+          setStatus("Mode 0.5x Ultra-Wide");
+          return;
+        }
+
+        if (ultraWideDeviceId && currentTrack?.getSettings()?.deviceId === ultraWideDeviceId) {
+          await startStream({ facingMode });
+        }
+
+        if (currentTrack && typeof currentTrack.getCapabilities === "function") {
+          const caps = currentTrack.getCapabilities();
+          if (caps.zoom) {
+            const desired = preset === "2" ? 2 : 1;
+            const clamped = Math.max(caps.zoom.min, Math.min(desired, caps.zoom.max));
+            await currentTrack.applyConstraints({ advanced: [{ zoom: clamped }] });
+          }
+        }
+        setStatus(`Mode ${preset}x`);
+      } catch (err) {
+        console.warn("Zoom constraint tidak didukung penuh:", err);
+      }
+    }
+
+    switchCamBtn.addEventListener("click", async () => {
+      facingMode = facingMode === "environment" ? "user" : "environment";
+      await startStream({ facingMode });
+      await detectUltraWideCapability();
+      renderZoomButtons();
+      await applyZoomPreset("1");
+      setStatus(facingMode === "environment" ? "Kamera Belakang" : "Kamera Depan");
+    });
+
+    flashBtn.addEventListener("click", async () => {
+      if (!currentTrack || typeof currentTrack.getCapabilities !== "function") return;
+      const caps = currentTrack.getCapabilities();
+      if (!caps.torch) {
+        setStatus("Flash tidak didukung lensa ini");
+        return;
+      }
+      torchEnabled = !torchEnabled;
+      await currentTrack.applyConstraints({ advanced: [{ torch: torchEnabled }] });
+      updateFlashUI();
+    });
+
+    function updateFlashUI() {
+      flashBtn.textContent = torchEnabled ? "⚡ On" : "⚡ Off";
+    }
+
+    shutterBtn.addEventListener("click", () => {
+      if (!videoEl.videoWidth || !videoEl.videoHeight) return;
+
+      canvasEl.width = videoEl.videoWidth;
+      canvasEl.height = videoEl.videoHeight;
+      const ctx = canvasEl.getContext("2d");
+
+      if (facingMode === "user") {
+        ctx.translate(canvasEl.width, 0);
+        ctx.scale(-1, 1);
+      }
+
+      ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
+      const dataUrl = canvasEl.toDataURL("image/jpeg", 0.92);
+
+      lastPhotoThumbEl.src = dataUrl;
+      downloadLinkEl.href = dataUrl;
+      setStatus("Foto tersimpan di pratinjau");
+    });
+
+    function setStatus(text) {
+      statusBadgeEl.textContent = text;
+    }
+
+    initCamera();
+  </script>
 </body>
 </html>
